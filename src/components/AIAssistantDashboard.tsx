@@ -1,15 +1,26 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { VoiceInput } from "./VoiceInput";
 import { TextInput } from "./TextInput";
 import { EmailPreview } from "./EmailPreview";
 import { MemoryPanel } from "./MemoryPanel";
 import { StatusIndicator } from "./StatusIndicator";
+import { SettingsModal } from "./SettingsModal";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Brain, Mail, Zap, Settings } from "lucide-react";
+import { openAIService } from "@/services/openai";
+import { speechService } from "@/services/speechService";
+import { useToast } from "@/hooks/use-toast";
 
 export const AIAssistantDashboard = () => {
   const [isListening, setIsListening] = useState(false);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [isApiConfigured, setIsApiConfigured] = useState(false);
+  const { toast } = useToast();
+
+  useEffect(() => {
+    setIsApiConfigured(openAIService.isConfigured());
+  }, []);
 
   // Mock data
   const mockEmails = [
@@ -64,22 +75,86 @@ export const AIAssistantDashboard = () => {
   ];
 
   const systemStatus = {
-    stt: "connected" as const,
+    stt: speechService.isRecognitionSupported() ? "connected" as const : "disconnected" as const,
     tts: "connected" as const, 
-    llm: "connected" as const,
+    llm: isApiConfigured ? "connected" as const : "disconnected" as const,
     email: "syncing" as const,
     memory: "connected" as const,
-    overall: "online" as const
+    overall: (isApiConfigured && speechService.isRecognitionSupported()) ? "online" as const : "offline" as const
   };
 
-  const handleVoiceInput = (text: string) => {
-    console.log("Voice input:", text);
+  const handleVoiceInput = async (text: string) => {
+    if (!isApiConfigured) {
+      toast({
+        title: "Setup Required",
+        description: "Please configure your OpenAI API key first",
+        variant: "destructive"
+      });
+      return;
+    }
+
     setIsListening(true);
-    setTimeout(() => setIsListening(false), 2000);
+    setIsProcessing(true);
+    
+    try {
+      const response = await openAIService.processVoiceCommand(text);
+      
+      // Speak the response
+      speechService.speak(response);
+      
+      toast({
+        title: "Voice Command Processed",
+        description: `You said: "${text}"`,
+      });
+      
+    } catch (error) {
+      console.error("Voice processing error:", error);
+      toast({
+        title: "Processing Error",
+        description: "Could not process your voice command",
+        variant: "destructive"
+      });
+    } finally {
+      setIsListening(false);
+      setIsProcessing(false);
+    }
   };
 
-  const handleTextInput = (text: string) => {
-    console.log("Text input:", text);
+  const handleTextInput = async (text: string) => {
+    if (!isApiConfigured) {
+      toast({
+        title: "Setup Required",
+        description: "Please configure your OpenAI API key first",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    setIsProcessing(true);
+    
+    try {
+      const response = await openAIService.processVoiceCommand(text);
+      
+      toast({
+        title: "Command Processed",
+        description: `Response: ${response.slice(0, 100)}...`,
+      });
+      
+    } catch (error) {
+      console.error("Text processing error:", error);
+      toast({
+        title: "Processing Error", 
+        description: "Could not process your command",
+        variant: "destructive"
+      });
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const handleApiKeyUpdate = (apiKey: string) => {
+    openAIService.setApiKey(apiKey);
+    setIsApiConfigured(true);
   };
 
   return (
@@ -99,11 +174,12 @@ export const AIAssistantDashboard = () => {
             </p>
           </div>
           <div className="ml-auto flex items-center gap-2">
-            <Badge className="bg-status-success/20 text-status-success border-status-success/30">
-              Online
+            <SettingsModal onApiKeyUpdate={handleApiKeyUpdate} />
+            <Badge className={`${systemStatus.overall === 'online' ? 'bg-status-success/20 text-status-success border-status-success/30' : 'bg-yellow-500/20 text-yellow-600 border-yellow-500/30'}`}>
+              {systemStatus.overall === 'online' ? 'Online' : 'Setup Required'}
             </Badge>
             <Badge className="bg-memory-accent/20 text-memory-accent border-memory-accent/30">
-              Learning Mode
+              {isProcessing ? 'Processing...' : 'Ready'}
             </Badge>
           </div>
         </div>
