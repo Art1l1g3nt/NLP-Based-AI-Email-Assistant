@@ -47,6 +47,13 @@ export default {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))",
         },
+        // AI Assistant specific colors
+        "ai-glow": "hsl(var(--ai-glow))",
+        "voice-active": "hsl(var(--voice-active))",
+        "memory-accent": "hsl(var(--memory-accent))",
+        "email-highlight": "hsl(var(--email-highlight))",
+        "status-success": "hsl(var(--status-success))",
+        "status-warning": "hsl(var(--status-warning))",
         sidebar: {
           DEFAULT: "hsl(var(--sidebar-background))",
           foreground: "hsl(var(--sidebar-foreground))",
@@ -62,6 +69,23 @@ export default {
         lg: "var(--radius)",
         md: "calc(var(--radius) - 2px)",
         sm: "calc(var(--radius) - 4px)",
+      },
+      backgroundImage: {
+        "gradient-primary": "var(--gradient-primary)",
+        "gradient-glow": "var(--gradient-glow)",
+        "gradient-voice": "var(--gradient-voice)",
+      },
+      boxShadow: {
+        glow: "var(--shadow-glow)",
+        voice: "var(--shadow-voice)",
+        glass: "var(--shadow-glass)",
+      },
+      backdropBlur: {
+        glass: "var(--backdrop-blur)",
+      },
+      transitionTimingFunction: {
+        smooth: "var(--transition-smooth)",
+        bounce: "var(--transition-bounce)",
       },
       keyframes: {
         "accordion-down": {
