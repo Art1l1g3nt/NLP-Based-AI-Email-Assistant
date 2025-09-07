@@ -8,7 +8,10 @@ import { SettingsModal } from "./SettingsModal";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Brain, Mail, Zap, Settings } from "lucide-react";
-import { openAIService } from "@/services/openai";
+import { geminiService } from "@/services/gemini";
+import { emailService } from "@/services/emailService";
+import { toneService } from "@/services/toneService";
+import { EmailIntegrationModal } from "./EmailIntegrationModal";
 import { speechService } from "@/services/speechService";
 import { useToast } from "@/hooks/use-toast";
 
@@ -19,7 +22,7 @@ export const AIAssistantDashboard = () => {
   const { toast } = useToast();
 
   useEffect(() => {
-    setIsApiConfigured(openAIService.isConfigured());
+    setIsApiConfigured(geminiService.isConfigured());
   }, []);
 
   // Mock data
@@ -87,7 +90,7 @@ export const AIAssistantDashboard = () => {
     if (!isApiConfigured) {
       toast({
         title: "Setup Required",
-        description: "Please configure your OpenAI API key first",
+        description: "Please configure your Gemini API key first",
         variant: "destructive"
       });
       return;
@@ -97,7 +100,7 @@ export const AIAssistantDashboard = () => {
     setIsProcessing(true);
     
     try {
-      const response = await openAIService.processVoiceCommand(text);
+      const response = await geminiService.processVoiceCommand(text);
       
       // Speak the response
       speechService.speak(response);
@@ -124,7 +127,7 @@ export const AIAssistantDashboard = () => {
     if (!isApiConfigured) {
       toast({
         title: "Setup Required",
-        description: "Please configure your OpenAI API key first",
+        description: "Please configure your Gemini API key first",
         variant: "destructive"
       });
       return;
@@ -133,7 +136,7 @@ export const AIAssistantDashboard = () => {
     setIsProcessing(true);
     
     try {
-      const response = await openAIService.processVoiceCommand(text);
+      const response = await geminiService.processVoiceCommand(text);
       
       toast({
         title: "Command Processed",
@@ -153,7 +156,7 @@ export const AIAssistantDashboard = () => {
   };
 
   const handleApiKeyUpdate = (apiKey: string) => {
-    openAIService.setApiKey(apiKey);
+    geminiService.setApiKey(apiKey);
     setIsApiConfigured(true);
   };
 
@@ -174,6 +177,7 @@ export const AIAssistantDashboard = () => {
             </p>
           </div>
           <div className="ml-auto flex items-center gap-2">
+            <EmailIntegrationModal onEmailConnected={() => {}} onToneLearned={() => {}} />
             <SettingsModal onApiKeyUpdate={handleApiKeyUpdate} />
             <Badge className={`${systemStatus.overall === 'online' ? 'bg-status-success/20 text-status-success border-status-success/30' : 'bg-yellow-500/20 text-yellow-600 border-yellow-500/30'}`}>
               {systemStatus.overall === 'online' ? 'Online' : 'Setup Required'}

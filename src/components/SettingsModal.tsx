@@ -12,26 +12,26 @@ interface SettingsModalProps {
 }
 
 export const SettingsModal = ({ onApiKeyUpdate }: SettingsModalProps) => {
-  const [openAiKey, setOpenAiKey] = useState(() => localStorage.getItem('openai_api_key') || '');
+  const [geminiKey, setGeminiKey] = useState(() => localStorage.getItem('gemini_api_key') || '');
   const [showKey, setShowKey] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const [isTestingConnection, setIsTestingConnection] = useState(false);
   const { toast } = useToast();
 
   const handleSaveApiKey = async () => {
-    if (!openAiKey.trim()) {
+    if (!geminiKey.trim()) {
       toast({
         title: "Error",
-        description: "Please enter a valid OpenAI API key",
+        description: "Please enter a valid Gemini API key",
         variant: "destructive"
       });
       return;
     }
 
-    if (!openAiKey.startsWith('sk-')) {
+    if (geminiKey.length < 10) {
       toast({
         title: "Invalid API Key",
-        description: "OpenAI API keys should start with 'sk-'",
+        description: "Gemini API key appears to be too short",
         variant: "destructive"
       });
       return;
@@ -41,19 +41,24 @@ export const SettingsModal = ({ onApiKeyUpdate }: SettingsModalProps) => {
     
     try {
       // Test the API key with a simple request
-      const response = await fetch('https://api.openai.com/v1/models', {
+      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash-latest:generateContent?key=${geminiKey}`, {
+        method: 'POST',
         headers: {
-          'Authorization': `Bearer ${openAiKey}`,
           'Content-Type': 'application/json'
-        }
+        },
+        body: JSON.stringify({
+          contents: [{
+            parts: [{ text: 'Say "API key test successful"' }]
+          }]
+        })
       });
 
       if (response.ok) {
-        localStorage.setItem('openai_api_key', openAiKey);
-        onApiKeyUpdate?.(openAiKey);
+        localStorage.setItem('gemini_api_key', geminiKey);
+        onApiKeyUpdate?.(geminiKey);
         toast({
           title: "Success!",
-          description: "OpenAI API key saved and tested successfully",
+          description: "Gemini API key saved and tested successfully",
         });
         setIsOpen(false);
       } else {
@@ -70,7 +75,7 @@ export const SettingsModal = ({ onApiKeyUpdate }: SettingsModalProps) => {
     }
   };
 
-  const isApiKeyConfigured = openAiKey && openAiKey.startsWith('sk-');
+  const isApiKeyConfigured = geminiKey && geminiKey.length > 10;
 
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
@@ -103,18 +108,18 @@ export const SettingsModal = ({ onApiKeyUpdate }: SettingsModalProps) => {
             <div className="space-y-4">
               <div className="flex items-center gap-2 mb-3">
                 <Key className="h-5 w-5 text-primary" />
-                <h3 className="text-lg font-semibold">OpenAI API Configuration</h3>
+                <h3 className="text-lg font-semibold">Gemini API Configuration</h3>
               </div>
               
               <div className="space-y-2">
-                <Label htmlFor="openai-key">API Key</Label>
+                <Label htmlFor="gemini-key">API Key</Label>
                 <div className="relative">
                   <Input
-                    id="openai-key"
+                    id="gemini-key"
                     type={showKey ? "text" : "password"}
-                    placeholder="sk-..."
-                    value={openAiKey}
-                    onChange={(e) => setOpenAiKey(e.target.value)}
+                    placeholder="AIza..."
+                    value={geminiKey}
+                    onChange={(e) => setGeminiKey(e.target.value)}
                     className="pr-10"
                   />
                   <Button
@@ -132,13 +137,13 @@ export const SettingsModal = ({ onApiKeyUpdate }: SettingsModalProps) => {
                   </Button>
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  Get your API key from <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer" className="text-primary underline">OpenAI Platform</a>
+                  Get your API key from <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" className="text-primary underline">Google AI Studio</a>
                 </p>
               </div>
 
               <Button 
                 onClick={handleSaveApiKey}
-                disabled={!openAiKey.trim() || isTestingConnection}
+                disabled={!geminiKey.trim() || isTestingConnection}
                 className="w-full"
               >
                 {isTestingConnection ? "Testing Connection..." : "Save & Test Connection"}

@@ -1,81 +1,76 @@
-interface OpenAIMessage {
-  role: 'system' | 'user' | 'assistant';
-  content: string;
+interface GeminiMessage {
+  role: 'user' | 'model';
+  parts: { text: string }[];
 }
 
-interface OpenAIResponse {
-  choices: {
-    message: {
-      content: string;
+interface GeminiResponse {
+  candidates: {
+    content: {
+      parts: { text: string }[];
     };
   }[];
 }
 
-class OpenAIService {
+class GeminiService {
   private apiKey: string | null = null;
 
   constructor() {
-    this.apiKey = localStorage.getItem('openai_api_key');
+    this.apiKey = localStorage.getItem('gemini_api_key');
   }
 
   setApiKey(apiKey: string) {
     this.apiKey = apiKey;
-    localStorage.setItem('openai_api_key', apiKey);
+    localStorage.setItem('gemini_api_key', apiKey);
   }
 
   isConfigured(): boolean {
-    return !!this.apiKey && this.apiKey.startsWith('sk-');
+    return !!this.apiKey && this.apiKey.length > 10;
   }
 
   async generateResponse(prompt: string, context?: string): Promise<string> {
     if (!this.isConfigured()) {
-      throw new Error('OpenAI API key not configured');
+      throw new Error('Gemini API key not configured');
     }
 
-    const messages: OpenAIMessage[] = [
-      {
-        role: 'system',
-        content: `You are an AI email assistant. You help users manage their emails by:
-        1. Analyzing email content and intent
-        2. Drafting replies in the user's natural tone
-        3. Learning user preferences and remembering them
-        4. Providing voice interaction capabilities
-        
-        ${context ? `Context: ${context}` : ''}
-        
-        Keep responses concise and helpful.`
-      },
-      {
-        role: 'user',
-        content: prompt
-      }
-    ];
+    const systemPrompt = `You are an AI email assistant. You help users manage their emails by:
+    1. Analyzing email content and intent
+    2. Drafting replies in the user's natural tone
+    3. Learning user preferences and remembering them
+    4. Providing voice interaction capabilities
+    
+    ${context ? `Context: ${context}` : ''}
+    
+    Keep responses concise and helpful.`;
+
+    const fullPrompt = `${systemPrompt}\n\nUser: ${prompt}`;
 
     try {
-      const response = await fetch('https://api.openai.com/v1/chat/completions', {
+      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash-latest:generateContent?key=${this.apiKey}`, {
         method: 'POST',
         headers: {
-          'Authorization': `Bearer ${this.apiKey}`,
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
-          model: 'gpt-3.5-turbo',
-          messages,
-          max_tokens: 500,
-          temperature: 0.7
+          contents: [{
+            parts: [{ text: fullPrompt }]
+          }],
+          generationConfig: {
+            temperature: 0.7,
+            maxOutputTokens: 500,
+          }
         })
       });
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.error?.message || 'OpenAI API request failed');
+        throw new Error(error.error?.message || 'Gemini API request failed');
       }
 
-      const data: OpenAIResponse = await response.json();
-      return data.choices[0]?.message?.content || 'No response generated';
+      const data: GeminiResponse = await response.json();
+      return data.candidates?.[0]?.content?.parts?.[0]?.text || 'No response generated';
       
     } catch (error) {
-      console.error('OpenAI API Error:', error);
+      console.error('Gemini API Error:', error);
       throw error;
     }
   }
@@ -126,4 +121,4 @@ class OpenAIService {
   }
 }
 
-export const openAIService = new OpenAIService();
+export const geminiService = new GeminiService();
