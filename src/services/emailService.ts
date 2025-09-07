@@ -46,6 +46,16 @@ class EmailService {
   private credentials: EmailCredentials | null = null;
   private isConnected = false;
 
+  constructor() {
+    try {
+      const stored = localStorage.getItem('email_credentials');
+      if (stored) {
+        const parsed = JSON.parse(stored) as { email: string; provider: 'gmail' | 'outlook' | 'yahoo' };
+        this.credentials = { email: parsed.email, provider: parsed.provider, password: '' };
+      }
+    } catch {}
+  }
+
   setCredentials(credentials: EmailCredentials) {
     this.credentials = credentials;
     localStorage.setItem('email_credentials', JSON.stringify({

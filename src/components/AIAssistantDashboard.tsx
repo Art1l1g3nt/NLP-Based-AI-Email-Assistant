@@ -14,6 +14,7 @@ import { toneService } from "@/services/toneService";
 import { EmailIntegrationModal } from "./EmailIntegrationModal";
 import { speechService } from "@/services/speechService";
 import { useToast } from "@/hooks/use-toast";
+import { memoryService, MemoryItem as AIMemoryItem } from "@/services/memoryService";
 
 export const AIAssistantDashboard = () => {
   const [isListening, setIsListening] = useState(false);
@@ -25,64 +26,56 @@ export const AIAssistantDashboard = () => {
     setIsApiConfigured(geminiService.isConfigured());
   }, []);
 
-  // Mock data
-  const mockEmails = [
-    {
-      id: "1",
-      subject: "Invitation to Join Music Committee",
-      sender: "committees@university.edu",
-      body: "We would love to have you join our music committee this semester. We meet weekly on Thursdays...",
-      timestamp: "2 hours ago",
-      status: "new" as const
-    },
-    {
-      id: "2", 
-      subject: "Re: Music Committee Invitation",
-      sender: "me@example.com",
-      body: "Thanks for your message. I'm not looking to join a committee at this time.",
-      timestamp: "Draft saved",
-      status: "draft" as const
-    },
-    {
-      id: "3",
-      subject: "Project Meeting Tomorrow",
-      sender: "team@company.com", 
-      body: "Confirming our project meeting for tomorrow at 2 PM in the conference room...",
-      timestamp: "Yesterday",
-      status: "sent" as const
-    }
-  ];
+  type EmailCard = {
+    id: string;
+    subject: string;
+    sender: string;
+    body: string;
+    timestamp: string;
+    status: "new" | "draft" | "sent";
+  };
 
-  const mockMemories = [
-    {
-      id: "1",
-      type: "preference" as const,
-      content: "User does not want to join committees this year",
-      timestamp: "Today, 3:24 PM",
-      confidence: 0.95
-    },
-    {
-      id: "2", 
-      type: "conversation" as const,
-      content: "User prefers polite but direct email responses",
-      timestamp: "Yesterday, 2:15 PM", 
-      confidence: 0.87
-    },
-    {
-      id: "3",
-      type: "draft" as const,
-      content: "Generated committee decline template",
-      timestamp: "Today, 3:25 PM",
-      confidence: 0.92
-    }
-  ];
+  const [emails, setEmails] = useState<EmailCard[]>([]);
+  const [memories, setMemories] = useState<AIMemoryItem[]>([]);
+  const [emailSyncing, setEmailSyncing] = useState(false);
 
+  useEffect(() => {
+    // Load initial state
+    setIsApiConfigured(geminiService.isConfigured());
+    setMemories(memoryService.getAll());
+    refreshEmails();
+  }, []);
+
+  const refreshEmails = async () => {
+    try {
+      setEmailSyncing(true);
+      const list = await emailService.fetchEmails();
+      const mapped: EmailCard[] = list.map((m) => ({
+        id: m.id,
+        subject: m.subject,
+        sender: m.sender,
+        body: m.body,
+        timestamp: new Date(m.timestamp).toLocaleString(),
+        status: m.isRead ? "sent" : "new",
+      }));
+      setEmails(mapped);
+    } finally {
+      setEmailSyncing(false);
+    }
+  };
+
+  const addMemory = (type: AIMemoryItem["type"], content: string, confidence = 0.9) => {
+    const next = memoryService.add({ type, content, confidence });
+    setMemories(next);
+  };
+
+  const emailState: "connected" | "disconnected" | "syncing" = emailSyncing ? "syncing" : (emailService.isConfigured() ? "connected" : "disconnected");
   const systemStatus = {
     stt: speechService.isRecognitionSupported() ? "connected" as const : "disconnected" as const,
-    tts: "connected" as const, 
+    tts: "connected" as const,
     llm: isApiConfigured ? "connected" as const : "disconnected" as const,
-    email: "syncing" as const,
-    memory: "connected" as const,
+    email: emailState,
+    memory: isProcessing ? "updating" as const : "connected" as const,
     overall: (isApiConfigured && speechService.isRecognitionSupported()) ? "online" as const : "offline" as const
   };
 
@@ -101,10 +94,10 @@ export const AIAssistantDashboard = () => {
     
     try {
       const response = await geminiService.processVoiceCommand(text);
-      
+      // Execute UI-visible actions inferred from the command
+      await processCommand(text);
       // Speak the response
       speechService.speak(response);
-      
       toast({
         title: "Voice Command Processed",
         description: `You said: "${text}"`,
@@ -137,7 +130,7 @@ export const AIAssistantDashboard = () => {
     
     try {
       const response = await geminiService.processVoiceCommand(text);
-      
+      await processCommand(text);
       toast({
         title: "Command Processed",
         description: `Response: ${response.slice(0, 100)}...`,
@@ -155,11 +148,64 @@ export const AIAssistantDashboard = () => {
     }
   };
 
+  const handleSendReply = async (id: string) => {
+    setEmails(prev => prev.map(e => e.id === id ? { ...e, status: 'sent' } : e));
+    addMemory('conversation', `Sent reply for email #${id}`);
+  };
+
+  const handleEditDraft = (id: string) => {
+    addMemory('draft', `Editing draft for email #${id}`, 0.8);
+  };
+
+  const processCommand = async (text: string) => {
+    const t = text.toLowerCase();
+    if (t.includes('check') && (t.includes('inbox') || t.includes('email'))) {
+      await refreshEmails();
+      addMemory('conversation', 'Checked inbox');
+      return;
+    }
+    if (t.startsWith('remember') || t.includes('remember:')) {
+      const content = text.replace(/remember[:]?/i, '').trim() || text.trim();
+      addMemory('preference', content, 0.95);
+      return;
+    }
+    if ((t.includes('draft') || t.includes('reply')) && (t.includes('create') || t.includes('draft') || t.includes('write'))) {
+      const target = emails.find(e => e.status === 'new') || emails[0];
+      if (target) {
+        try {
+          const reply = await toneService.generateReplyInUserTone(target.subject, target.body).catch(async () => {
+            const r = await geminiService.analyzeEmail(target.subject, target.body);
+            return r.suggestedReply;
+          });
+          setEmails(prev => prev.map(e => e.id === target.id ? { ...e, status: 'draft', body: reply } : e));
+          addMemory('draft', `Drafted reply for: ${target.subject}`);
+        } catch {
+          addMemory('draft', `Drafted reply for: ${target.subject}`, 0.6);
+        }
+      }
+      return;
+    }
+    if (t.includes('send') && t.includes('reply')) {
+      const draft = emails.find(e => e.status === 'draft');
+      if (draft) {
+        setEmails(prev => prev.map(e => e.id === draft.id ? { ...e, status: 'sent' } : e));
+        addMemory('conversation', `Sent reply for: ${draft.subject}`);
+      }
+      return;
+    }
+    if (t.includes('writing style') || t.includes('tone')) {
+      const past = await emailService.fetchPastEmails(30);
+      const samples = past.map(p => ({ id: p.id, subject: p.subject, body: p.body, timestamp: p.timestamp }));
+      const profile = await toneService.analyzeToneFromEmails(samples as any);
+      addMemory('preference', `Tone learned: ${profile.formality}, ${profile.responseLength}. Confidence ${Math.round(profile.confidence*100)}%`);
+      return;
+    }
+  };
+
   const handleApiKeyUpdate = (apiKey: string) => {
     geminiService.setApiKey(apiKey);
     setIsApiConfigured(true);
   };
-
   return (
     <div className="min-h-screen bg-background p-6">
       {/* Header */}
@@ -177,7 +223,10 @@ export const AIAssistantDashboard = () => {
             </p>
           </div>
           <div className="ml-auto flex items-center gap-2">
-            <EmailIntegrationModal onEmailConnected={() => {}} onToneLearned={() => {}} />
+            <EmailIntegrationModal 
+              onEmailConnected={() => { addMemory('conversation', 'Email account connected'); refreshEmails(); }} 
+              onToneLearned={() => { addMemory('preference', 'Email tone learned'); }} 
+            />
             <SettingsModal onApiKeyUpdate={handleApiKeyUpdate} />
             <Badge className={`${systemStatus.overall === 'online' ? 'bg-status-success/20 text-status-success border-status-success/30' : 'bg-yellow-500/20 text-yellow-600 border-yellow-500/30'}`}>
               {systemStatus.overall === 'online' ? 'Online' : 'Setup Required'}
@@ -211,15 +260,15 @@ export const AIAssistantDashboard = () => {
         {/* Center Column - Email Management */}
         <div className="col-span-12 lg:col-span-5 space-y-6">
           <EmailPreview 
-            emails={mockEmails}
-            onSendReply={(id) => console.log("Send reply:", id)}
-            onEditDraft={(id) => console.log("Edit draft:", id)}
+            emails={emails}
+            onSendReply={(id) => handleSendReply(id)}
+            onEditDraft={(id) => handleEditDraft(id)}
           />
         </div>
 
         {/* Right Column - AI Memory */}
         <div className="col-span-12 lg:col-span-3 space-y-6">
-          <MemoryPanel memories={mockMemories} />
+          <MemoryPanel memories={memories} />
 
           {/* Quick Stats */}
           <Card className="p-4 bg-card/50 backdrop-blur-sm border-border/50">

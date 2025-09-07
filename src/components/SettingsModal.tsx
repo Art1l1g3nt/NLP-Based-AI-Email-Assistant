@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from "@/components/ui/dialog";
 import { Card } from "@/components/ui/card";
 import { Settings, Key, Eye, EyeOff, CheckCircle, AlertCircle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
@@ -101,6 +101,7 @@ export const SettingsModal = ({ onApiKeyUpdate }: SettingsModalProps) => {
             <Settings className="h-5 w-5" />
             AI Assistant Configuration
           </DialogTitle>
+          <DialogDescription>Configure your Gemini API to enable the assistant.</DialogDescription>
         </DialogHeader>
         
         <div className="space-y-6 pt-4">
