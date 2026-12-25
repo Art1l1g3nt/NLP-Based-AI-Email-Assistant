@@ -34,7 +34,7 @@ If the built-in credentials don't work, follow these steps:
 1. Go to "APIs & Services" > "OAuth consent screen"
 2. Choose "External" user type
 3. Fill in the required fields:
-   - App name: "AI Email Assistant"
+   - App name: "NLP-Based AI Email Assistant"
    - User support email: Your email
    - Developer contact: Your email
 4. Add scopes:

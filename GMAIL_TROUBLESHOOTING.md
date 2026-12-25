@@ -105,7 +105,7 @@ The email integration has been completely rewritten to use **REAL** Gmail API in
 ```
 1. Go to https://console.cloud.google.com/
 2. Click "New Project"
-3. Name it "AI Email Assistant"
+3. Name it "NLP-Based AI Email Assistant"
 4. Click "Create"
 ```
 
@@ -122,7 +122,7 @@ The email integration has been completely rewritten to use **REAL** Gmail API in
 1. Go to "APIs & Services" > "Credentials"
 2. Click "Create Credentials" > "OAuth 2.0 Client IDs"
 3. Application type: "Web application"
-4. Name: "AI Email Assistant"
+4. Name: "NLP-Based AI Email Assistant"
 5. Authorized redirect URIs: http://localhost:8081/oauth/callback
 6. Click "Create"
 7. Copy the Client ID
@@ -133,7 +133,7 @@ The email integration has been completely rewritten to use **REAL** Gmail API in
 1. Go to "APIs & Services" > "OAuth consent screen"
 2. User Type: "External" (or "Internal" if using Google Workspace)
 3. Fill in required fields:
-   - App name: "AI Email Assistant"
+   - App name: "NLP-Based AI Email Assistant"
    - User support email: Your email
    - Developer contact: Your email
 4. Add scopes:

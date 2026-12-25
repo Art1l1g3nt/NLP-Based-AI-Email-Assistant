@@ -1,8 +1,8 @@
-# AI Email Assistant - Complete Setup Guide
+# NLP-Based AI Email Assistant - Complete Setup Guide
 
 ## 🎯 **All Issues Fixed - Real End-to-End Implementation**
 
-Your AI Email Assistant now has **REAL** email integration with all the features you requested:
+Your NLP-Based AI Email Assistant now has **REAL** email integration with all the features you requested:
 
 ### ✅ **1. Real Email Integration**
 - **Gmail API**: Real-time email fetching and sending via Gmail API
@@ -161,7 +161,7 @@ Your AI Email Assistant now has **REAL** email integration with all the features
 
 ## 🎉 **You're All Set!**
 
-Your AI Email Assistant is now fully functional with:
+Your NLP-Based AI Email Assistant is now fully functional with:
 
 1. **Real Gmail integration** - No more simulations!
 2. **Reply preview system** - See and edit before sending

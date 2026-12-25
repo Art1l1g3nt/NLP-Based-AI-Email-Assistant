@@ -673,7 +673,7 @@ export const AIAssistantDashboard = () => {
           </div>
           <div>
                 <h1 className="text-3xl lg:text-4xl font-bold bg-gradient-to-r from-slate-900 via-slate-800 to-slate-700 bg-clip-text text-transparent mb-2">
-              AI Email Assistant
+              NLP-Based AI Email Assistant
             </h1>
                 <p className="text-slate-600 text-lg font-medium">
               Your intelligent email companion with voice control & memory
