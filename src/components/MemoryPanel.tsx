@@ -1,7 +1,8 @@
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Brain, MessageSquare, Settings, Zap } from "lucide-react";
+import { Brain, MessageSquare, Settings, Zap, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface MemoryItem {
@@ -14,10 +15,11 @@ interface MemoryItem {
 
 interface MemoryPanelProps {
   memories: MemoryItem[];
+  onClearMemories?: () => void;
   className?: string;
 }
 
-export const MemoryPanel = ({ memories, className }: MemoryPanelProps) => {
+export const MemoryPanel = ({ memories, onClearMemories, className }: MemoryPanelProps) => {
   const getTypeIcon = (type: string) => {
     switch (type) {
       case "preference": return Settings;
@@ -50,6 +52,17 @@ export const MemoryPanel = ({ memories, className }: MemoryPanelProps) => {
         <Badge variant="outline" className="ml-auto bg-memory-accent/10 text-memory-accent border-memory-accent/30">
           {memories.length} items
         </Badge>
+        {memories.length > 0 && onClearMemories && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={onClearMemories}
+            className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive"
+            title="Clear all memories"
+          >
+            <Trash2 className="h-4 w-4" />
+          </Button>
+        )}
       </div>
 
       <ScrollArea className="h-[300px]">

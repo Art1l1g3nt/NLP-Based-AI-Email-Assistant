@@ -1,5 +1,17 @@
 # Welcome to your Lovable project
 
+## Credentials and local setup
+
+Install dependencies with `npm install`, then start the app with `npm run dev`.
+Run `npm run build` to create a production build.
+
+Do not commit API keys, OAuth client secrets, access tokens, or `.env` files.
+The Gemini API key is entered in the app's settings and stored in that browser's
+local storage; it is not included in this repository. Google OAuth client IDs
+are public identifiers, but OAuth client secrets must never be embedded in a
+browser app or committed to source control. If a real secret has been shared,
+revoke it in the provider console and create a replacement.
+
 ## Project info
 
 **URL**: https://lovable.dev/projects/10e2d7de-c970-4928-8738-31afa5d34c70

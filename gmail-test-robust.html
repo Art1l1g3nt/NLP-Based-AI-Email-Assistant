@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gmail Test - Robust Loading</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; background-color: #f5f5f5; }
+        .container { max-width: 800px; margin: 0 auto; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        .status { padding: 15px; margin: 10px 0; border-radius: 5px; font-weight: bold; }
+        .success { background-color: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        .error { background-color: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+        .info { background-color: #d1ecf1; color: #0c5460; border: 1px solid #bee5eb; }
+        .warning { background-color: #fff3cd; color: #856404; border: 1px solid #ffeaa7; }
+        button { padding: 12px 24px; margin: 5px; cursor: pointer; border: none; border-radius: 4px; font-weight: bold; }
+        .btn-primary { background-color: #007bff; color: white; }
+        .btn-success { background-color: #28a745; color: white; }
+        .btn-danger { background-color: #dc3545; color: white; }
+        .btn-secondary { background-color: #6c757d; color: white; }
+        pre { background-color: #f8f9fa; padding: 15px; border-radius: 5px; overflow-x: auto; font-size: 12px; }
+        .step { margin: 20px 0; padding: 15px; border-left: 4px solid #007bff; background-color: #f8f9fa; }
+        .step h3 { margin-top: 0; color: #007bff; }
+        input[type="text"] { width: 100%; padding: 10px; margin: 10px 0; border: 1px solid #ddd; border-radius: 4px; }
+        .loading { color: #007bff; }
+        .progress { width: 100%; height: 20px; background-color: #f0f0f0; border-radius: 10px; overflow: hidden; margin: 10px 0; }
+        .progress-bar { height: 100%; background-color: #007bff; width: 0%; transition: width 0.3s ease; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🚀 Gmail Test - Robust Loading</h1>
+        
+        <div class="step">
+            <h3>Step 1: Configure Your Client ID</h3>
+            <p>Enter your Client ID from Google Cloud Console:</p>
+            <input type="text" id="clientIdInput" placeholder="Your Client ID (e.g., 9597636554-xxxxx.apps.googleusercontent.com)">
+            <button class="btn-primary" onclick="updateClientId()">Update Client ID</button>
+            <div id="clientIdStatus" class="status info" style="display: none;"></div>
+        </div>
+
+        <div class="step">
+            <h3>Step 2: Load Google API Scripts</h3>
+            <button class="btn-primary" onclick="loadGoogleScripts()">Load Google API Scripts</button>
+            <div class="progress">
+                <div class="progress-bar" id="progressBar"></div>
+            </div>
+            <div id="scriptStatus" class="status info" style="display: none;"></div>
+        </div>
+
+        <div class="step">
+            <h3>Step 3: Test Gmail Connection</h3>
+            <button class="btn-success" onclick="testGmailConnection()">Test Gmail Connection</button>
+            <button class="btn-danger" onclick="clearLog()">Clear Log</button>
+            <div id="connectionStatus" class="status info" style="display: none;"></div>
+        </div>
+
+        <div id="log" style="margin-top: 20px;"></div>
+    </div>
+
+    <script>
+        let CLIENT_ID = '';
+        let scriptsLoaded = false;
+        let gapiReady = false;
+
+        function log(message, type = 'info') {
+            const logDiv = document.getElementById('log');
+            const pre = document.createElement('pre');
+            const timestamp = new Date().toISOString();
+            const className = type === 'error' ? 'error' : type === 'success' ? 'success' : type === 'warning' ? 'warning' : 'info';
+            pre.className = className;
+            pre.innerHTML = `[${timestamp}] ${message}`;
+            logDiv.appendChild(pre);
+            logDiv.scrollTop = logDiv.scrollHeight;
+            console.log(`[${timestamp}] ${message}`);
+        }
+
+        function updateStatus(elementId, message, type = 'info') {
+            const element = document.getElementById(elementId);
+            element.textContent = message;
+            element.className = `status ${type}`;
+            element.style.display = 'block';
+        }
+
+        function updateProgress(percent) {
+            const progressBar = document.getElementById('progressBar');
+            progressBar.style.width = percent + '%';
+        }
+
+        function clearLog() {
+            document.getElementById('log').innerHTML = '';
+        }
+
+        function updateClientId() {
+            const input = document.getElementById('clientIdInput');
+            CLIENT_ID = input.value.trim();
+            
+            if (!CLIENT_ID) {
+                updateStatus('clientIdStatus', 'Please enter a Client ID', 'error');
+                return;
+            }
+
+            if (!CLIENT_ID.includes('.apps.googleusercontent.com')) {
+                updateStatus('clientIdStatus', 'Invalid Client ID format', 'error');
+                return;
+            }
+
+            updateStatus('clientIdStatus', `Client ID updated: ${CLIENT_ID.substring(0, 20)}...`, 'success');
+            log(`✅ Client ID updated: ${CLIENT_ID.substring(0, 20)}...`, 'success');
+        }
+
+        function loadGoogleScripts() {
+            if (scriptsLoaded) {
+                updateStatus('scriptStatus', 'Scripts already loaded!', 'success');
+                return;
+            }
+
+            log('🔄 Starting to load Google API scripts...', 'info');
+            updateStatus('scriptStatus', 'Loading Google API scripts...', 'info');
+            updateProgress(10);
+
+            // Load the first script
+            const script1 = document.createElement('script');
+            script1.src = 'https://apis.google.com/js/api.js';
+            script1.async = true;
+            script1.defer = true;
+            
+            script1.onload = function() {
+                log('✅ Google API script loaded successfully', 'success');
+                updateProgress(50);
+                
+                // Load the second script after the first one loads
+                const script2 = document.createElement('script');
+                script2.src = 'https://accounts.google.com/gsi/client';
+                script2.async = true;
+                script2.defer = true;
+                
+                script2.onload = function() {
+                    log('✅ Google Sign-In script loaded successfully', 'success');
+                    updateProgress(80);
+                    
+                    // Wait a bit for everything to initialize
+                    setTimeout(() => {
+                        checkGapiAvailability();
+                    }, 2000);
+                };
+                
+                script2.onerror = function() {
+                    log('❌ Failed to load Google Sign-In script', 'error');
+                    updateStatus('scriptStatus', 'Failed to load Google Sign-In script', 'error');
+                };
+                
+                document.head.appendChild(script2);
+            };
+            
+            script1.onerror = function() {
+                log('❌ Failed to load Google API script', 'error');
+                updateStatus('scriptStatus', 'Failed to load Google API script', 'error');
+            };
+            
+            document.head.appendChild(script1);
+        }
+
+        function checkGapiAvailability() {
+            log('🔍 Checking GAPI availability...', 'info');
+            
+            let attempts = 0;
+            const maxAttempts = 30; // 30 seconds total
+            
+            const checkInterval = setInterval(() => {
+                attempts++;
+                updateProgress(80 + (attempts * 0.5));
+                
+                if (window.gapi && window.gapi.load && window.gapi.client) {
+                    clearInterval(checkInterval);
+                    scriptsLoaded = true;
+                    gapiReady = true;
+                    updateProgress(100);
+                    updateStatus('scriptStatus', '✅ Google API scripts loaded and ready!', 'success');
+                    log('✅ Google API is ready for use', 'success');
+                    log(`📋 Available GAPI methods: ${Object.keys(window.gapi).join(', ')}`, 'info');
+                } else if (attempts >= maxAttempts) {
+                    clearInterval(checkInterval);
+                    updateStatus('scriptStatus', '❌ Google API failed to initialize', 'error');
+                    log('❌ Google API failed to initialize within 30 seconds', 'error');
+                    log('💡 Try refreshing the page or check your internet connection', 'warning');
+                } else {
+                    log(`⏳ Waiting for GAPI... attempt ${attempts}/${maxAttempts}`, 'info');
+                }
+            }, 1000);
+        }
+
+        async function waitForGapi() {
+            if (gapiReady && window.gapi && window.gapi.load && window.gapi.client) {
+                return;
+            }
+            
+            return new Promise((resolve, reject) => {
+                const maxWait = 10000; // 10 seconds
+                const startTime = Date.now();
+                
+                const checkGapi = () => {
+                    if (window.gapi && window.gapi.load && window.gapi.client) {
+                        log('✅ GAPI is available and ready', 'success');
+                        resolve();
+                    } else if (Date.now() - startTime > maxWait) {
+                        reject(new Error('GAPI not available after waiting'));
+                    } else {
+                        setTimeout(checkGapi, 500);
+                    }
+                };
+                
+                checkGapi();
+            });
+        }
+
+        async function loadGmailApi() {
+            return new Promise((resolve, reject) => {
+                log('🔄 Loading Gmail API...', 'info');
+                
+                const timeoutId = setTimeout(() => {
+                    reject(new Error('Gmail API load timeout after 15 seconds'));
+                }, 15000);
+                
+                window.gapi.load('client:auth2', {
+                    callback: () => {
+                        clearTimeout(timeoutId);
+                        log('✅ Gmail API loaded successfully', 'success');
+                        resolve();
+                    },
+                    onerror: (error) => {
+                        clearTimeout(timeoutId);
+                        reject(new Error(`Failed to load Gmail API: ${error?.message || 'Unknown error'}`));
+                    },
+                    timeout: 15000,
+                    ontimeout: () => {
+                        clearTimeout(timeoutId);
+                        reject(new Error('Gmail API load timed out'));
+                    }
+                });
+            });
+        }
+
+        async function initializeClient() {
+            if (!CLIENT_ID) {
+                throw new Error('Client ID not set. Please enter your Client ID first.');
+            }
+
+            try {
+                if (!window.gapi || !window.gapi.client) {
+                    throw new Error('GAPI client not available');
+                }
+                
+                log('🔧 Initializing Gmail client...', 'info');
+                
+                // Wait for gapi.client to be fully ready
+                let attempts = 0;
+                while (!window.gapi.client.init && attempts < 20) {
+                    log(`⏳ Waiting for client.init method... attempt ${attempts + 1}`, 'info');
+                    await new Promise(resolve => setTimeout(resolve, 500));
+                    attempts++;
+                }
+                
+                if (!window.gapi.client.init) {
+                    throw new Error('GAPI client.init method not available after waiting');
+                }
+                
+                log('🔧 Starting client initialization...', 'info');
+                
+                const initPromise = window.gapi.client.init({
+                    clientId: CLIENT_ID,
+                    discoveryDocs: ['https://www.googleapis.com/discovery/v1/apis/gmail/v1/rest'],
+                    scope: 'https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/userinfo.email',
+                    redirect_uri: window.location.origin
+                });
+                
+                const timeoutPromise = new Promise((_, reject) => {
+                    setTimeout(() => reject(new Error('Client initialization timeout')), 15000);
+                });
+                
+                await Promise.race([initPromise, timeoutPromise]);
+                log('✅ Client initialization completed', 'success');
+                
+                if (!window.gapi.auth2) {
+                    throw new Error('Google Auth2 not available after client initialization');
+                }
+                
+                log('✅ Google Auth2 is available', 'success');
+                
+            } catch (error) {
+                const errorMessage = error?.message || error?.toString() || 'Unknown error';
+                log(`❌ Error initializing client: ${errorMessage}`, 'error');
+                
+                if (errorMessage.includes('idpiframe_initialization_failed')) {
+                    log('💡 This error usually means the origin is not authorized. Make sure you added http://localhost:8081 to your OAuth client.', 'warning');
+                } else if (errorMessage.includes('invalid_client')) {
+                    log('💡 Check your Client ID. Make sure you copied it correctly from Google Cloud Console.', 'warning');
+                }
+                
+                throw error;
+            }
+        }
+
+        async function authenticate() {
+            try {
+                const authInstance = window.gapi.auth2.getAuthInstance();
+                
+                if (!authInstance) {
+                    throw new Error('Google Auth instance not available');
+                }
+                
+                if (authInstance.isSignedIn.get()) {
+                    log('✅ Already authenticated', 'success');
+                    return true;
+                }
+                
+                log('🔐 Starting authentication...', 'info');
+                
+                const authOptions = {
+                    prompt: 'consent',
+                    scope: 'https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/userinfo.email'
+                };
+                
+                const user = await authInstance.signIn(authOptions);
+                
+                if (authInstance.isSignedIn.get()) {
+                    log('✅ Authentication successful', 'success');
+                    
+                    const scopes = user.getGrantedScopes();
+                    log(`📋 Granted scopes: ${scopes}`, 'info');
+                    
+                    if (!scopes.includes('https://www.googleapis.com/auth/gmail.readonly')) {
+                        throw new Error('Gmail read permission not granted');
+                    }
+                    
+                    return true;
+                } else {
+                    throw new Error('Authentication was cancelled');
+                }
+            } catch (error) {
+                log(`❌ Authentication failed: ${error.message}`, 'error');
+                throw error;
+            }
+        }
+
+        async function testGmailConnection() {
+            try {
+                updateStatus('connectionStatus', 'Testing Gmail connection...', 'info');
+                log('🚀 Starting Gmail connection test...', 'info');
+                
+                if (!CLIENT_ID) {
+                    throw new Error('Please enter your Client ID first');
+                }
+                
+                if (!scriptsLoaded) {
+                    throw new Error('Please load Google API scripts first');
+                }
+                
+                log(`🔑 Using Client ID: ${CLIENT_ID.substring(0, 20)}...`, 'info');
+                
+                await waitForGapi();
+                await loadGmailApi();
+                await initializeClient();
+                
+                const authenticated = await authenticate();
+                
+                if (authenticated) {
+                    updateStatus('connectionStatus', '🎉 Gmail connection successful!', 'success');
+                    log('🎉 Gmail connection test completed successfully!', 'success');
+                    
+                    // Get user info
+                    try {
+                        const authInstance = window.gapi.auth2.getAuthInstance();
+                        const user = authInstance.currentUser.get();
+                        const profile = user.getBasicProfile();
+                        log(`👤 Connected as: ${profile.getEmail()}`, 'success');
+                        log(`📧 Name: ${profile.getName()}`, 'info');
+                    } catch (userError) {
+                        log(`⚠️ Could not get user info: ${userError.message}`, 'warning');
+                    }
+                } else {
+                    throw new Error('Authentication failed');
+                }
+            } catch (error) {
+                updateStatus('connectionStatus', `❌ Gmail connection failed: ${error.message}`, 'error');
+                log(`❌ Gmail connection failed: ${error.message}`, 'error');
+                
+                // Provide specific help based on error
+                if (error.message.includes('Client ID not set')) {
+                    log('💡 Please enter your Client ID in Step 1', 'warning');
+                } else if (error.message.includes('load Google API scripts first')) {
+                    log('💡 Please click "Load Google API Scripts" in Step 2', 'warning');
+                } else if (error.message.includes('idpiframe_initialization_failed')) {
+                    log('💡 Add http://localhost:8081 to authorized origins in Google Cloud Console', 'warning');
+                } else if (error.message.includes('invalid_client')) {
+                    log('💡 Check your Client ID is correct', 'warning');
+                }
+            }
+        }
+
+        // Auto-load scripts on page load
+        window.addEventListener('load', () => {
+            log('📄 Page loaded, ready to test Gmail connection', 'info');
+            log('💡 Click "Load Google API Scripts" to start', 'info');
+        });
+    </script>
+</body>
+</html>

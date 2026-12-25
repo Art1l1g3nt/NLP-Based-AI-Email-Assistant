@@ -16,6 +16,8 @@ export const SettingsModal = ({ onApiKeyUpdate }: SettingsModalProps) => {
   const [showKey, setShowKey] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const [isTestingConnection, setIsTestingConnection] = useState(false);
+  const [isListingModels, setIsListingModels] = useState(false);
+  const [availableModels, setAvailableModels] = useState<string[]>([]);
   const { toast } = useToast();
 
   const handleSaveApiKey = async () => {
@@ -28,10 +30,19 @@ export const SettingsModal = ({ onApiKeyUpdate }: SettingsModalProps) => {
       return;
     }
 
-    if (geminiKey.length < 10) {
+    if (geminiKey.length < 20) {
       toast({
         title: "Invalid API Key",
-        description: "Gemini API key appears to be too short",
+        description: "Gemini API key appears to be too short. Please check your key.",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    if (!geminiKey.startsWith('AIza')) {
+      toast({
+        title: "Invalid API Key Format",
+        description: "Gemini API keys should start with 'AIza'. Please check your key.",
         variant: "destructive"
       });
       return;
@@ -40,34 +51,63 @@ export const SettingsModal = ({ onApiKeyUpdate }: SettingsModalProps) => {
     setIsTestingConnection(true);
     
     try {
-      // Test the API key with a simple request
-      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash-latest:generateContent?key=${geminiKey}`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          contents: [{
-            parts: [{ text: 'Say "API key test successful"' }]
-          }]
-        })
-      });
-
-      if (response.ok) {
-        localStorage.setItem('gemini_api_key', geminiKey);
-        onApiKeyUpdate?.(geminiKey);
-        toast({
-          title: "Success!",
-          description: "Gemini API key saved and tested successfully",
+      // Try several models in order until one works; store the working model
+      const candidateModels = ['gemini-2.5-flash-lite', 'gemini-2.0-flash-lite', 'gemini-1.5-flash-8b', 'gemini-1.5-flash', 'gemini-1.5-pro'];
+      let lastError: any = null;
+      for (const model of candidateModels) {
+        const response = await fetch(`https://generativelanguage.googleapis.com/v1/models/${model}:generateContent?key=${geminiKey}`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            contents: [{
+              parts: [{ text: 'Hello, please respond with "API test successful"' }]
+            }],
+            generationConfig: {
+              temperature: 0.1,
+              maxOutputTokens: 50,
+            }
+          })
         });
-        setIsOpen(false);
-      } else {
-        throw new Error('Invalid API key or connection failed');
+
+        if (response.ok) {
+          const data = await response.json();
+          const ok = !!(data.candidates && data.candidates.length > 0);
+          if (ok) {
+            localStorage.setItem('gemini_api_key', geminiKey);
+            localStorage.setItem('gemini_model', model);
+            onApiKeyUpdate?.(geminiKey);
+            toast({
+              title: 'Success!',
+              description: `Gemini API key saved. Using model: ${model}`,
+            });
+            setIsOpen(false);
+            return;
+          }
+          lastError = new Error('Invalid response from API');
+          continue;
+        }
+
+        const errorData = await response.json().catch(() => ({}));
+        const message = errorData?.error?.message || 'Invalid API key or connection failed';
+        lastError = new Error(message);
+
+        if (!(response.status === 404 || response.status === 400)) {
+          // For permission/ratelimit errors, fail immediately
+          if (response.status === 403) throw new Error('API key access forbidden. Please check permissions.');
+          if (response.status === 429) throw new Error('API rate limit exceeded. Please try again later.');
+          throw lastError;
+        }
+        // else try next model
       }
-    } catch (error) {
+
+      throw lastError || new Error('No available Gemini models responded successfully.');
+    } catch (error: any) {
+      console.error('API Key Test Error:', error);
       toast({
         title: "Connection Failed", 
-        description: "Could not verify API key. Please check your key and try again.",
+        description: error.message || "Could not verify API key. Please check your key and try again.",
         variant: "destructive"
       });
     } finally {
@@ -75,7 +115,34 @@ export const SettingsModal = ({ onApiKeyUpdate }: SettingsModalProps) => {
     }
   };
 
-  const isApiKeyConfigured = geminiKey && geminiKey.length > 10;
+  const isApiKeyConfigured = geminiKey && geminiKey.length > 20 && geminiKey.startsWith('AIza');
+
+  const handleListModels = async () => {
+    if (!geminiKey || geminiKey.length < 20) {
+      toast({ title: 'API key required', description: 'Enter your Gemini API key first.', variant: 'destructive' });
+      return;
+    }
+    setIsListingModels(true);
+    try {
+      const response = await fetch(`https://generativelanguage.googleapis.com/v1/models?key=${geminiKey}`);
+      if (!response.ok) {
+        const err = await response.json().catch(() => ({}));
+        throw new Error(err?.error?.message || `Failed to list models (${response.status})`);
+      }
+      const data = await response.json();
+      console.log('ListModels response:', data);
+      const models: string[] = (data.models || [])
+        .filter((m: any) => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+        .map((m: any) => m.name?.replace(/^models\//, ''));
+      setAvailableModels(models);
+      toast({ title: 'Models fetched', description: models.length ? `${models.length} models support generateContent` : 'No models found for generateContent' });
+    } catch (e: any) {
+      console.error('ListModels error:', e);
+      toast({ title: 'Failed to fetch models', description: e.message || 'Unknown error', variant: 'destructive' });
+    } finally {
+      setIsListingModels(false);
+    }
+  };
 
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
@@ -137,9 +204,14 @@ export const SettingsModal = ({ onApiKeyUpdate }: SettingsModalProps) => {
                     )}
                   </Button>
                 </div>
-                <p className="text-xs text-muted-foreground">
-                  Get your API key from <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" className="text-primary underline">Google AI Studio</a>
-                </p>
+                <div className="text-xs text-muted-foreground space-y-1">
+                  <p>
+                    Get your API key from <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" className="text-primary underline hover:text-primary/80">Google AI Studio</a>
+                  </p>
+                  <p className="text-yellow-600 bg-yellow-50 p-2 rounded border border-yellow-200">
+                    <strong>Note:</strong> Make sure to enable the Gemini API in your Google Cloud Console and that your API key has the necessary permissions.
+                  </p>
+                </div>
               </div>
 
               <Button 
@@ -149,11 +221,49 @@ export const SettingsModal = ({ onApiKeyUpdate }: SettingsModalProps) => {
               >
                 {isTestingConnection ? "Testing Connection..." : "Save & Test Connection"}
               </Button>
+
+              <Button
+                onClick={handleListModels}
+                disabled={!geminiKey.trim() || isListingModels}
+                variant="secondary"
+                className="w-full"
+              >
+                {isListingModels ? 'Fetching models...' : 'List Available Models'}
+              </Button>
+
+              {availableModels.length > 0 && (
+                <div className="text-xs text-muted-foreground space-y-1 border rounded p-2 bg-background">
+                  <div className="font-medium">Models supporting generateContent (v1):</div>
+                  <ul className="list-disc pl-5">
+                    {availableModels.map((m) => (
+                      <li key={m}>{m}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               
               {isApiKeyConfigured && (
-                <div className="flex items-center gap-2 text-sm text-green-600 bg-green-50 dark:bg-green-900/20 p-2 rounded">
-                  <CheckCircle className="h-4 w-4" />
-                  API key configured and ready
+                <div className="flex items-center justify-between text-sm text-green-600 bg-green-50 dark:bg-green-900/20 p-2 rounded">
+                  <div className="flex items-center gap-2">
+                    <CheckCircle className="h-4 w-4" />
+                    API key configured and ready
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      localStorage.removeItem('gemini_api_key');
+                      setGeminiKey('');
+                      onApiKeyUpdate?.('');
+                      toast({
+                        title: "API Key Cleared",
+                        description: "Gemini API key has been removed",
+                      });
+                    }}
+                    className="text-red-500 hover:text-red-600 hover:bg-red-50 h-6 px-2 text-xs"
+                  >
+                    Clear
+                  </Button>
                 </div>
               )}
             </div>

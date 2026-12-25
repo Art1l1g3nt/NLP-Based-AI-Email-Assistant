@@ -13,9 +13,11 @@ interface GeminiResponse {
 
 class GeminiService {
   private apiKey: string | null = null;
+  private preferredModel: string | null = null;
 
   constructor() {
     this.apiKey = localStorage.getItem('gemini_api_key');
+    this.preferredModel = localStorage.getItem('gemini_model');
   }
 
   setApiKey(apiKey: string) {
@@ -23,8 +25,28 @@ class GeminiService {
     localStorage.setItem('gemini_api_key', apiKey);
   }
 
+  setPreferredModel(model: string) {
+    this.preferredModel = model;
+    localStorage.setItem('gemini_model', model);
+  }
+
+  private getCandidateModels(): string[] {
+    const models = [
+      'gemini-2.5-flash-lite',
+      'gemini-2.0-flash-lite',
+      'gemini-1.5-flash-8b',
+      'gemini-1.5-flash',
+      'gemini-1.5-pro'
+    ];
+    if (this.preferredModel && models.includes(this.preferredModel)) {
+      // Move preferred to front
+      return [this.preferredModel, ...models.filter(m => m !== this.preferredModel)];
+    }
+    return models;
+  }
+
   isConfigured(): boolean {
-    return !!this.apiKey && this.apiKey.length > 10;
+    return !!this.apiKey && this.apiKey.length > 20 && this.apiKey.startsWith('AIza');
   }
 
   async generateResponse(prompt: string, context?: string): Promise<string> {
@@ -45,32 +67,64 @@ class GeminiService {
     const fullPrompt = `${systemPrompt}\n\nUser: ${prompt}`;
 
     try {
-      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash-latest:generateContent?key=${this.apiKey}`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          contents: [{
-            parts: [{ text: fullPrompt }]
-          }],
-          generationConfig: {
-            temperature: 0.7,
-            maxOutputTokens: 500,
-          }
-        })
-      });
+      // Try candidate models on v1 endpoint until one succeeds
+      const candidateModels = this.getCandidateModels();
+      let lastError: any = null;
+      for (const model of candidateModels) {
+        const response = await fetch(`https://generativelanguage.googleapis.com/v1/models/${model}:generateContent?key=${this.apiKey}`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            contents: [{
+              parts: [{ text: fullPrompt }]
+            }],
+            generationConfig: {
+              temperature: 0.7,
+              maxOutputTokens: 500,
+            }
+          })
+        });
 
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.error?.message || 'Gemini API request failed');
+        if (response.ok) {
+          const data: GeminiResponse = await response.json();
+          const responseText = data.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (responseText) {
+            // Remember working model
+            this.setPreferredModel(model);
+            return responseText;
+          }
+          // If empty, treat as error and try next
+          lastError = new Error('No response generated from Gemini API');
+          continue;
+        }
+
+        // Non-OK: collect error and try next if 404/400 indicates model/method not supported
+        const errorBody = await response.json().catch(() => ({}));
+        const message = errorBody?.error?.message || `Gemini API request failed (${response.status})`;
+        lastError = new Error(message);
+
+        if (!(response.status === 404 || response.status === 400)) {
+          // For rate limit, forbidden, etc., stop early
+          if (response.status === 429) throw new Error('API rate limit exceeded. Please try again later.');
+          if (response.status === 403) throw new Error('API access forbidden. Please check your API key permissions in Google AI Studio.');
+          throw lastError;
+        }
+        // else try next model
       }
 
-      const data: GeminiResponse = await response.json();
-      return data.candidates?.[0]?.content?.parts?.[0]?.text || 'No response generated';
-      
+      // If we exhausted models
+      throw lastError || new Error('No available Gemini models responded successfully.');
+
     } catch (error) {
       console.error('Gemini API Error:', error);
+      
+      // Provide more specific error messages
+      if (error instanceof TypeError && error.message.includes('fetch')) {
+        throw new Error('Network error. Please check your internet connection.');
+      }
+      
       throw error;
     }
   }
@@ -80,29 +134,73 @@ class GeminiService {
     suggestedReply: string;
     confidence: number;
   }> {
-    const prompt = `Analyze this email and suggest a reply:
-    
-    Subject: ${subject}
-    Body: ${body}
-    
-    ${userPreferences?.length ? `User preferences: ${userPreferences.join(', ')}` : ''}
-    
-    Please provide:
-    1. The intent/purpose of this email
-    2. A suggested reply in a natural, professional tone
-    3. Confidence score (0-1)
-    
-    Format as JSON: {"intent": "...", "suggestedReply": "...", "confidence": 0.8}`;
+    const prompt = `You are an expert email assistant. Analyze this email and create a personalized, contextual reply.
+
+EMAIL TO ANALYZE:
+Subject: ${subject}
+Body: ${body}
+
+${userPreferences?.length ? `User preferences: ${userPreferences.join(', ')}` : ''}
+
+TASK: Create a thoughtful, personalized reply that:
+1. Acknowledges the specific content of the email
+2. Addresses the sender's intent and needs
+3. Shows understanding of the context
+4. Uses appropriate tone (professional but warm)
+5. Provides relevant information or next steps
+
+IMPORTANT: 
+- Do NOT use generic phrases like "Thank you for your email" unless appropriate
+- Make the reply specific to the email content
+- Show you understand what the sender is asking for
+- Be helpful and actionable
+
+Analyze the email intent and create a personalized reply. Return ONLY the reply text, no JSON formatting, no quotes, just the plain reply text.`;
 
     try {
       const response = await this.generateResponse(prompt);
-      return JSON.parse(response);
-    } catch (error) {
-      // Fallback if JSON parsing fails
+      
+      // Clean up the response - remove any JSON formatting if present
+      let cleanReply = response.trim();
+      
+      // Remove common JSON artifacts
+      cleanReply = cleanReply.replace(/^["']|["']$/g, ''); // Remove quotes
+      cleanReply = cleanReply.replace(/^\{.*\}/s, ''); // Remove JSON objects
+      cleanReply = cleanReply.replace(/\\n/g, '\n'); // Convert \n to actual newlines
+      cleanReply = cleanReply.replace(/\\"/g, '"'); // Unescape quotes
+      cleanReply = cleanReply.trim();
+      
+      // If the response is too short, use fallback
+      if (cleanReply.length < 10) {
+        throw new Error('Response too short');
+      }
+      
       return {
-        intent: "Unable to analyze email",
-        suggestedReply: "Thank you for your email. I'll get back to you soon.",
-        confidence: 0.1
+        intent: "Email reply generated",
+        suggestedReply: cleanReply,
+        confidence: 0.9
+      };
+      
+    } catch (error) {
+      console.error('Email analysis error:', error);
+      
+      // Create a more contextual fallback based on email content
+      let fallbackReply = "I received your email about: " + subject;
+      
+      if (body.toLowerCase().includes('urgent') || body.toLowerCase().includes('asap')) {
+        fallbackReply = "Thank you for reaching out. I understand this is urgent and I'll prioritize your request.";
+      } else if (body.toLowerCase().includes('meeting') || body.toLowerCase().includes('schedule')) {
+        fallbackReply = "Thank you for the meeting request. I'll review the details and get back to you with my availability.";
+      } else if (body.toLowerCase().includes('question') || body.toLowerCase().includes('help')) {
+        fallbackReply = "Thank you for your question. I'll look into this and provide you with a detailed response.";
+      } else if (body.toLowerCase().includes('invitation') || body.toLowerCase().includes('invite')) {
+        fallbackReply = "Thank you for the invitation. I'll review the details and let you know my response.";
+      }
+      
+      return {
+        intent: "Email requires response",
+        suggestedReply: fallbackReply,
+        confidence: 0.3
       };
     }
   }

@@ -10,11 +10,76 @@
     <meta property="og:title" content="AI Email Assistant - Voice & Memory Powered" />
     <meta property="og:description" content="Intelligent localhost AI assistant for email management with voice control, memory, and natural language processing" />
     <meta property="og:type" content="website" />
-    <meta property="og:image" content="https://lovable.dev/opengraph-image-p98pqg.png" />
+    <!-- <meta property="og:image" content="https://lovable.dev/opengraph-image-p98pqg.png" /> -->
 
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:site" content="@lovable_dev" />
-    <meta name="twitter:image" content="https://lovable.dev/opengraph-image-p98pqg.png" />
+    <!-- <meta name="twitter:image" content="https://lovable.dev/opengraph-image-p98pqg.png" /> -->
+    
+    <!-- Gmail API - Load with better error handling -->
+    <script>
+      // Load Google API scripts with better error handling
+      function loadGoogleScripts() {
+        return new Promise((resolve, reject) => {
+          let loadedCount = 0;
+          const totalScripts = 2;
+          let hasError = false;
+          
+          function onScriptLoad(scriptName) {
+            if (hasError) return;
+            loadedCount++;
+            console.log(`${scriptName} script loaded (${loadedCount}/${totalScripts})`);
+            if (loadedCount === totalScripts) {
+              console.log('All Google API scripts loaded successfully');
+              // Give scripts time to initialize
+              setTimeout(() => {
+                console.log('Google API scripts initialization completed');
+                resolve();
+              }, 1000);
+            }
+          }
+          
+          function onScriptError(error, scriptName) {
+            hasError = true;
+            console.error(`Failed to load ${scriptName} script:`, error);
+            reject(new Error(`Failed to load ${scriptName} script`));
+          }
+          
+          // Load GAPI script
+          const gapiScript = document.createElement('script');
+          gapiScript.src = 'https://apis.google.com/js/api.js';
+          gapiScript.async = true;
+          gapiScript.defer = true;
+          gapiScript.onload = () => onScriptLoad('GAPI');
+          gapiScript.onerror = (error) => onScriptError(error, 'GAPI');
+          document.head.appendChild(gapiScript);
+          
+          // Load GSI script
+          const gsiScript = document.createElement('script');
+          gsiScript.src = 'https://accounts.google.com/gsi/client';
+          gsiScript.async = true;
+          gsiScript.defer = true;
+          gsiScript.onload = () => onScriptLoad('GSI');
+          gsiScript.onerror = (error) => onScriptError(error, 'GSI');
+          document.head.appendChild(gsiScript);
+        });
+      }
+      
+      // Load scripts when DOM is ready
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', () => {
+          console.log('DOM loaded, starting Google API script loading...');
+          loadGoogleScripts().catch(error => {
+            console.error('Failed to load Google API scripts:', error);
+          });
+        });
+      } else {
+        console.log('DOM already loaded, starting Google API script loading...');
+        loadGoogleScripts().catch(error => {
+          console.error('Failed to load Google API scripts:', error);
+        });
+      }
+    </script>
   </head>
 
   <body>
