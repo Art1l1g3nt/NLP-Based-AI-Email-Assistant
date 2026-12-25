@@ -1,4 +1,4 @@
-# Welcome to your Lovable project
+# Welcome to NLP based AI Email Assistant
 
 ## Credentials and local setup
 
