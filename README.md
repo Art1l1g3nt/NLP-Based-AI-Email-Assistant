@@ -1,4 +1,4 @@
-# NLP-Based AI Email Assistant
+# NLP based AI Email Assistant
 
 An AI-assisted email workspace that uses natural language processing to help
 users review messages, draft replies, interact by voice, and retain preferences.
